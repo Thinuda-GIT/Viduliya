@@ -20,8 +20,8 @@ jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: lts/*, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
@@ -34,37 +34,56 @@ jobs:
   release:
     needs: test
     runs-on: windows-latest
+    # Job-level so every step (and its `if:`) can see them. Empty when a secret isn't set.
+    env:
+      VITE_REPO: ${{ github.repository }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      TRUSTED_SIGNING_ENDPOINT: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
+      TRUSTED_SIGNING_ACCOUNT: ${{ secrets.TRUSTED_SIGNING_ACCOUNT }}
+      TRUSTED_SIGNING_PROFILE: ${{ secrets.TRUSTED_SIGNING_PROFILE }}
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: lts/*, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with: { workspaces: "src-tauri -> target" }
       - run: npm ci
+
+      - name: Check secrets
+        shell: pwsh
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "Add the TAURI_SIGNING_PRIVATE_KEY secret (updater signing key)." }
+          if ($env:TRUSTED_SIGNING_ACCOUNT) { "Code signing: Azure Trusted Signing" }
+          elseif ($env:WINDOWS_CERTIFICATE) { "Code signing: .pfx certificate" }
+          else { "::warning::No code-signing secrets set: installers will be unsigned and Windows SmartScreen will warn." }
+
       - name: Install Trusted Signing CLI
-        if: ${{ env.TRUSTED_SIGNING_ACCOUNT != '' }}
-        env: { TRUSTED_SIGNING_ACCOUNT: "${{ secrets.TRUSTED_SIGNING_ACCOUNT }}" }
+        if: env.TRUSTED_SIGNING_ACCOUNT != ''
         run: cargo install trusted-signing-cli
+
+      # Point the updater at this repository's releases. Written to a file because passing
+      # JSON through the action's `args` gets split apart on Windows.
+      - name: Write release config
+        shell: pwsh
+        run: |
+          $cfg = @{ plugins = @{ updater = @{ endpoints = @("https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/latest.json") } } }
+          $cfg | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8NoBOM src-tauri/tauri.release.conf.json
+          Get-Content src-tauri/tauri.release.conf.json
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VITE_REPO: ${{ github.repository }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          TRUSTED_SIGNING_ENDPOINT: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
-          TRUSTED_SIGNING_ACCOUNT: ${{ secrets.TRUSTED_SIGNING_ACCOUNT }}
-          TRUSTED_SIGNING_PROFILE: ${{ secrets.TRUSTED_SIGNING_PROFILE }}
-          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Viduli ${{ github.ref_name }}
           releaseBody: See CHANGELOG.md for what's new.
           releaseDraft: true
           includeUpdaterJson: true
-          # Point the updater at this repository's releases.
-          args: --config "{\"plugins\":{\"updater\":{\"endpoints\":[\"https://github.com/${{ github.repository }}/releases/latest/download/latest.json\"]}}}"
+          args: --config src-tauri/tauri.release.conf.json
