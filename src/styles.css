@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+/* Theme switch is driven by <html data-theme="dark|light">. */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/* Design tokens (section 5.1). Exposed to Tailwind as colors etc. */
+@theme {
+  /* Nirmala UI ships with Windows 10/11 and covers Sinhala and Tamil. */
+  --font-sans: "Inter Variable", "Inter", "Nirmala UI", "Iskoola Pota", "Latha", "Segoe UI", system-ui, sans-serif;
+
+  --color-cyan: #22d3ee;
+  --color-amber: #fbbf24;
+  --color-rose: #fb7185;
+  --color-emerald: #34d399;
+
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-surface: var(--glass);
+  --color-surface-strong: var(--glass-strong);
+  --color-base: var(--base);
+
+  --radius-glass: 20px;
+}
+
+:root,
+[data-theme="dark"] {
+  --base: #070b14;
+  --fg: #eef2f8;
+  --muted: #a7b0c2;
+  --faint: #7c879b;
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-strong: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.12);
+  --highlight: rgba(255, 255, 255, 0.14);
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --scrim: rgba(7, 11, 20, 0.35);
+  --blob-opacity: 0.26;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --base: #eef2f8;
+  --fg: #0b1220;
+  --muted: #3e4a5f;
+  --faint: #5b6679;
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.78);
+  --line: rgba(15, 23, 42, 0.12);
+  --highlight: rgba(255, 255, 255, 0.9);
+  --shadow: 0 8px 32px rgba(15, 23, 42, 0.12);
+  --scrim: rgba(255, 255, 255, 0.35);
+  --blob-opacity: 0.22;
+  --color-cyan: #0e7490;
+  --color-amber: #b45309;
+  --color-rose: #be123c;
+  --color-emerald: #047857;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--fg);
+  /* Transparent when the native Mica/Acrylic effect is active; solid fallback otherwise. */
+  background: var(--base);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+html.native-vibrancy body {
+  background: transparent;
+}
+html.native-vibrancy .aurora-base {
+  opacity: 0.82;
+}
+
+/* Every meter and amount uses tabular figures. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Glass card (section 5.1). */
+.glass {
+  position: relative;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: var(--shadow);
+}
+/* Faint top highlight. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--highlight), transparent 38%);
+  opacity: 0.35;
+  mask: linear-gradient(#000, transparent 3px);
+}
+
+/* Aurora background: three soft blobs drifting over 30 s. Each blob is a radial gradient
+   (already soft), so no blur filter has to be recomputed every frame; only transforms move. */
+.aurora-base {
+  position: fixed;
+  inset: 0;
+  background: var(--base);
+  z-index: -2;
+}
+.aurora {
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--blob-opacity);
+}
+.aurora span {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 9999px;
+  will-change: transform;
+  /* ~10 updates a second: the drift is too slow to look stepped, and it keeps the GPU idle. */
+  animation: drift 30s steps(300) infinite alternate;
+}
+.aurora .b1 { background: radial-gradient(closest-side, #14b8a6, transparent); left: 0%; top: -6%; }
+.aurora .b2 { background: radial-gradient(closest-side, #6366f1, transparent); right: -6%; top: 14%; animation-delay: -10s; animation-duration: 36s; }
+/* Pause the drift while the window is in the background or hidden (see main.tsx). */
+html.inactive .aurora span { animation-play-state: paused; }
+.aurora .b3 { background: radial-gradient(closest-side, #f59e0b, transparent); left: 24%; bottom: -10%; animation-delay: -20s; animation-duration: 42s; width: 54vmax; height: 54vmax; }
+
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vmax, -4vmax) scale(1.08); }
+  100% { transform: translate(-5vmax, 5vmax) scale(0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora span { animation: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Visible focus rings everywhere. */
+:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+input, textarea, select { user-select: text; }
+
+/* Number inputs: hide spinners. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Range slider styling. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--line);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--color-cyan);
+  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.25);
+  cursor: pointer;
+}
+
+/* Thin scrollbars. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }

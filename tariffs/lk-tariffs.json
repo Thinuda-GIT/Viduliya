@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "country": "LK",
+  "currency": "LKR",
+  "updatedAt": "2026-12-01",
+  "levies": [
+    { "id": "sscl", "name": "Social Security Contribution Levy", "method": "gross_up", "rate": 0.025, "defaultOn": true }
+  ],
+  "tariffs": [
+    {
+      "id": "lk-domestic-2026-05-11",
+      "category": "domestic",
+      "name": "Domestic",
+      "type": "banded_block",
+      "effectiveFrom": "2026-05-11",
+      "effectiveTo": null,
+      "source": "PUCSL Decision on Electricity Tariffs effective 11 May 2026 (Annex 2); unchanged by decisions of 30 Jul 2026 and 10 Nov 2026",
+      "sourceUrl": "https://www.pucsl.gov.lk/end-user-tariff-decisions/",
+      "bands": [
+        { "maxMonthlyKwh": 60, "blocks": [
+          { "upToKwh": 30, "rate": 5.00, "fixedCharge": 80 },
+          { "upToKwh": 60, "rate": 9.00, "fixedCharge": 210 }
+        ]},
+        { "maxMonthlyKwh": 180, "blocks": [
+          { "upToKwh": 60, "rate": 14.00, "fixedCharge": null },
+          { "upToKwh": 90, "rate": 20.00, "fixedCharge": 400 },
+          { "upToKwh": 120, "rate": 28.00, "fixedCharge": 1000 },
+          { "upToKwh": 180, "rate": 44.00, "fixedCharge": 1500 }
+        ]},
+        { "maxMonthlyKwh": null, "blocks": [
+          { "upToKwh": 180, "rate": 32.50, "fixedCharge": null },
+          { "upToKwh": null, "rate": 100.00, "fixedCharge": 2500 }
+        ]}
+      ]
+    },
+    {
+      "id": "lk-domestic-tou-2026-05-11",
+      "category": "domestic_tou",
+      "name": "Domestic Time-of-Use (D-TOU)",
+      "type": "time_of_use",
+      "effectiveFrom": "2026-05-11",
+      "effectiveTo": null,
+      "source": "PUCSL Decision on Electricity Tariffs effective 11 May 2026 (Annex 2); unchanged by decisions of 30 Jul 2026 and 10 Nov 2026",
+      "sourceUrl": "https://www.pucsl.gov.lk/end-user-tariff-decisions/",
+      "timezone": "Asia/Colombo",
+      "fixedCharge": 2500,
+      "periods": [
+        { "name": "Day", "from": "05:30", "to": "18:30", "rate": 47.00 },
+        { "name": "Peak", "from": "18:30", "to": "22:30", "rate": 106.00 },
+        { "name": "Off-peak", "from": "22:30", "to": "05:30", "rate": 33.00 }
+      ]
+    }
+  ]
+}

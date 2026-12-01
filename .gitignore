@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.tsbuildinfo
+
+# Secrets: signing keys and certificates live in GitHub Secrets, never in the repo
+*.key
+*.key.password
+*.pfx
+*.p12
+.env
+.env.*
+
+# Editor and OS clutter
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db

@@ -1,0 +1,55 @@
+# Weekly: look at PUCSL's end-user tariff decisions page for decision documents we haven't
+# seen, and open an issue reminding the maintainer to update tariffs/lk-tariffs.json.
+# The app itself never scrapes PDFs (section 4.6).
+name: PUCSL tariff watch
+
+on:
+  schedule:
+    - cron: "30 3 * * 1" # Mondays 09:00 Sri Lanka time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find new decision links
+        id: scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          known=.github/pucsl-known-links.txt
+          touch "$known"
+          curl -fsSL --retry 3 -A "Mozilla/5.0 (tariff-watch)" https://www.pucsl.gov.lk/end-user-tariff-decisions/ -o page.html
+          grep -oiE 'href="[^"]+"' page.html | sed -E 's/^href="//I; s/"$//' \
+            | grep -iE 'tariff|decision' | grep -iE '\.pdf|decision' | sort -u > current.txt
+          comm -13 <(sort -u "$known") current.txt > new.txt || true
+          echo "count=$(wc -l < new.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+          echo "first_run=$([ -s "$known" ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+          cat new.txt
+      - name: Open a reminder issue
+        if: steps.scan.outputs.count != '0' && steps.scan.outputs.first_run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "PUCSL's tariff decisions page has links that weren't there last week:"
+            echo
+            sed 's/^/- /' new.txt
+            echo
+            echo "If one is a new domestic tariff decision, update \`tariffs/lk-tariffs.json\` and the acceptance figures, following docs/TARIFF-UPDATE.md."
+          } > body.md
+          gh issue create --title "PUCSL may have published a new tariff decision" --body-file body.md
+      - name: Remember the links
+        if: steps.scan.outputs.count != '0'
+        run: |
+          sort -u current.txt .github/pucsl-known-links.txt -o .github/pucsl-known-links.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/pucsl-known-links.txt
+          git commit -m "Update known PUCSL tariff links"
+          git push
